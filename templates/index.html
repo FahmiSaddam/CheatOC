@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moodle Q&A Bank</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        h1, h2 {
+            color: #0056b3;
+        }
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        form {
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        input[type="file"], input[type="text"], button {
+            padding: 10px;
+            margin-top: 5px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+        }
+        input[type="text"] {
+            width: calc(100% - 22px); /* Adjust for padding and border */
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .message {
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border-color: #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .result-item {
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            background-color: #e9f7ef; /* Light green for search results */
+        }
+        .result-item.new {
+            background-color: #ffe0e0; /* Light red for new questions */
+        }
+        .result-item strong {
+            color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Moodle Q&A Bank</h1>
+
+        <h2>1. Populate Bank Soal (Upload HTML Moodle)</h2>
+        <form action="/upload_and_populate" method="post" enctype="multipart/form-data">
+            <label for="populate-files">Pilih file HTML untuk ditambahkan ke bank soal (bisa lebih dari satu):</label><br>
+            <input type="file" id="populate-files" name="files[]" multiple accept=".html"><br><br>
+            <button type="submit">Upload & Populate Bank Soal</button>
+        </form>
+        {% if populate_message %}
+            <p class="message success">{{ populate_message }}</p>
+        {% endif %}
+        {% if populate_error %}
+            <p class="message error">{{ populate_error }}</p>
+        {% endif %}
+
+        <h2>2. Cari Jawaban dari Teks Input</h2>
+        <form action="/ask_question" method="post">
+            <label for="user_question">Masukkan pertanyaan Anda:</label><br>
+            <input type="text" id="user_question" name="user_question" placeholder="Ketik pertanyaan di sini..." required><br><br>
+            <button type="submit">Cari Jawaban</button>
+        </form>
+        {% if text_search_result %}
+            <h3>Hasil Pencarian:</h3>
+            <div class="result-item {% if text_search_result.status == 'Baru' %}new{% endif %}">
+                <p><strong>Pertanyaan Anda:</strong> {{ text_search_result.question }}</p>
+                <p><strong>Status:</strong> {{ text_search_result.status }}</p>
+                {% if text_search_result.status == 'Ditemukan' %}
+                    <p><strong>Pertanyaan Asli di Bank Soal:</strong> {{ text_search_result.original_question_in_db }}</p>
+                    <p><strong>Jawaban:</strong> {{ text_search_result.answer }}</p>
+                    <p><strong>Kemiripan:</strong> {{ "%.2f" % (text_search_result.similarity * 100) }}%</p>
+                {% else %}
+                    <p><strong>Jawaban:</strong> {{ text_search_result.answer }}</p>
+                {% endif %}
+                {% if text_search_result.message %}
+                    <p class="message error">{{ text_search_result.message }}</p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+
+        <h2>3. Cari Pertanyaan dari File HTML (Cocokkan dengan Bank Soal)</h2>
+        <form action="/search_from_html" method="post" enctype="multipart/form-data">
+            <label for="search-files">Pilih file HTML yang berisi soal untuk dicocokkan:</label><br>
+            <input type="file" id="search-files" name="files[]" multiple accept=".html"><br><br>
+            <button type="submit">Cari & Cocokkan Soal</button>
+        </form>
+        {% if search_error %}
+            <p class="message error">{{ search_error }}</p>
+        {% endif %}
+        {% if search_results %}
+            <h3>Hasil Pencocokan Soal dari HTML:</h3>
+            {% for result in search_results %}
+                <div class="result-item {% if result.status == 'Baru' %}new{% endif %}">
+                    <p><strong>File Sumber:</strong> {{ result.source_file }}</p>
+                    <p><strong>Pertanyaan:</strong> {{ result.question }}</p>
+                    <p><strong>Status:</strong> {{ result.status }}</p>
+                    {% if result.status == 'Ditemukan' %}
+                        <p><strong>Pertanyaan Asli di Bank Soal:</strong> {{ result.original_question_in_db }}</p>
+                        <p><strong>Jawaban:</strong> {{ result.answer }}</p>
+                        <p><strong>Kemiripan:</strong> {{ "%.2f" % (result.similarity * 100) }}%</p>
+                    {% else %}
+                        <p><strong>Jawaban:</strong> {{ result.answer }}</p>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <h2>4. Lihat Semua Soal di Bank Soal</h2>
+        <form action="/view_all_questions" method="get">
+            <button type="submit">Lihat Semua Soal</button>
+        </form>
+        {% if all_questions %}
+            <h3>Daftar Semua Soal dan Jawaban:</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Pertanyaan Asli</th>
+                        <th>Jawaban</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for q in all_questions %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ q.question }}</td>
+                        <td>{{ q.answer }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+</body>
+</html>
